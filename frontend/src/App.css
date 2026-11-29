@@ -73,3 +73,13 @@ button {
 .line { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .bar { height: 10px; border-radius: 5px; background: #e3ede4; }
 .bar div { height: 10px; border-radius: 5px; background: #1f5c3a; }
+
+/* voice */
+.center { align-items: center; text-align: center; }
+.toggle { display: flex; gap: 4px; background: #e3ede4; border-radius: 999px; padding: 4px; }
+.toggle button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; }
+.toggle button[aria-pressed='true'] { background: #1f5c3a; color: white; }
+.mic { width: 132px; height: 132px; border-radius: 50%; border: 10px solid #fce7b0; background: #f2a900; color: #17251c; display: flex; align-items: center; justify-content: center; }
+.mic.live { background: #c8381e; color: white; border-color: #f6c9c0; }
+.answer { background: #1f5c3a; color: white; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; }
+.answer strong { font-size: 44px; }
