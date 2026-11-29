@@ -27,7 +27,7 @@ function MicButton({ voice, language, onLanguage }) {
               <path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8" />
             </svg>
           </button>
-          <strong>{voice.listening ? 'Sun rahe hain…' : 'Dabaiye aur boliye'}</strong>
+          <strong>{voice.listening ? 'Sun rahe hain… poora bolkar button dobara dabaiye' : 'Dabaiye aur boliye'}</strong>
           {voice.heard && <p className="quote">{voice.heard}</p>}
         </>
       ) : (

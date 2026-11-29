@@ -9,26 +9,34 @@ body {
   font-family: Mukta, system-ui, sans-serif;
 }
 
-header {
-  background: #1f5c3a;
-  color: white;
-  text-align: center;
-  padding: 20px 16px 24px;
-  border-radius: 0 0 28px 28px;
-}
-header h1 { margin: 0; font-size: 32px; }
-header p { margin: 0; }
+/* ---------- page layout: phone first ---------- */
+header { background: #153f28; color: white; padding: 12px 0; }
+header h1 { margin: 0; font-size: 28px; line-height: 1.3; }
+/* keeps content centred; 480px suits a phone */
+.wrap { max-width: 480px; margin: 0 auto; padding-left: 16px; padding-right: 16px; }
+.head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.badge { background: #fce7b0; color: #17251c; border-radius: 999px; padding: 4px 14px; font-size: 13px; font-weight: 700; }
+main { padding-top: 16px; padding-bottom: 32px; display: flex; flex-direction: column; gap: 16px; }
 
-/* one centred column that also fits a phone */
-main {
-  max-width: 480px;
-  margin: 0 auto;
-  padding: 16px;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
+/* ---------- top panel ---------- */
+.hero { background: #1f5c3a; border-radius: 24px; padding: 12px; display: flex; flex-direction: column; gap: 16px; }
+.action { display: flex; flex-direction: column; gap: 12px; }
+.intro { color: white; display: flex; flex-direction: column; gap: 14px; padding: 4px 6px 8px; }
+.intro h2 { font-size: 26px; line-height: 1.35; }
+.intro p { margin: 0; color: #dcebe0; }
+.type-row { display: flex; gap: 8px; }
+.type-row input { flex: 1; min-width: 0; border: 0; color: #17251c; }
+.type-row button { background: #f2a900; color: #17251c; border: 0; padding: 0 22px; }
 
+/* ---------- saved money ---------- */
+.dashboard { display: flex; flex-direction: column; gap: 16px; }
+.stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.stat { background: white; border-radius: 16px; padding: 14px 18px; display: flex; flex-direction: column; }
+.stat span { color: #4a5a50; font-size: 15px; }
+.stat strong { font-size: 30px; line-height: 1.35; color: #1f5c3a; }
+.main-stat { grid-column: 1 / -1; background: #fce7b0; } /* full width */
+
+/* ---------- cards and forms ---------- */
 .card {
   background: white;
   border-radius: 20px;
@@ -74,12 +82,56 @@ button {
 .bar { height: 10px; border-radius: 5px; background: #e3ede4; }
 .bar div { height: 10px; border-radius: 5px; background: #1f5c3a; }
 
-/* voice */
+/* ---------- voice ---------- */
 .center { align-items: center; text-align: center; }
 .toggle { display: flex; gap: 4px; background: #e3ede4; border-radius: 999px; padding: 4px; }
 .toggle button { min-height: 44px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; }
 .toggle button[aria-pressed='true'] { background: #1f5c3a; color: white; }
 .mic { width: 132px; height: 132px; border-radius: 50%; border: 10px solid #fce7b0; background: #f2a900; color: #17251c; display: flex; align-items: center; justify-content: center; }
 .mic.live { background: #c8381e; color: white; border-color: #f6c9c0; }
-.answer { background: #1f5c3a; color: white; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; }
+.answer { background: #fce7b0; color: #153f28; border-radius: 20px; padding: 18px; display: flex; flex-direction: column; }
 .answer strong { font-size: 44px; }
+
+/* ---------- steps and example sentences ---------- */
+.howto { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid #4d8062; padding-top: 14px; }
+.steps { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 16px; font-weight: 700; }
+.steps li { display: flex; align-items: center; gap: 8px; }
+.number { width: 28px; height: 28px; border-radius: 50%; background: #fce7b0; color: #153f28; display: flex; align-items: center; justify-content: center; }
+.examples { display: flex; flex-wrap: wrap; gap: 8px; }
+.examples button { min-height: 44px; background: transparent; color: white; border: 1px solid #a9cbb5; border-radius: 999px; padding: 4px 16px; font-size: 16px; font-weight: 400; text-align: left; }
+.examples button:hover { background: #2c7049; }
+
+/* ---------- mic waves while listening ---------- */
+.mic.live { animation: pulse 1.2s infinite; }
+/* a red ring grows and fades, again and again */
+@keyframes pulse {
+  from { box-shadow: 0 0 0 0 rgba(200, 56, 30, 0.45); }
+  to { box-shadow: 0 0 0 26px rgba(200, 56, 30, 0); }
+}
+/* no movement for people who turn animations off */
+@media (prefers-reduced-motion: reduce) {
+  .mic.live { animation: none; }
+}
+
+/* ---------- laptop: only for screens 900px or wider ---------- */
+@media (min-width: 900px) {
+  header h1 { font-size: 30px; }
+  .badge { font-size: 14px; }
+  .wrap { max-width: 1180px; padding-left: 28px; padding-right: 28px; }
+  main { padding-top: 24px; gap: 24px; }
+
+  /* text on the left, mic card on the right */
+  .hero { display: grid; grid-template-columns: 1.3fr 1fr; grid-template-areas: "intro action"; gap: 32px; padding: 28px; align-items: center; }
+  .intro { grid-area: intro; padding: 0; gap: 18px; }
+  .intro h2 { font-size: 40px; line-height: 1.3; }
+  .intro p { font-size: 19px; }
+  .action { grid-area: action; }
+
+  /* three numbers in a row, then two panels side by side */
+  .dashboard { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  .stats { grid-column: 1 / -1; grid-template-columns: 1.4fr 1fr 1fr; gap: 24px; }
+  .main-stat { grid-column: auto; }
+}
+/* ---------- balance after advance ---------- */
+.balance { display: flex; justify-content: space-between; align-items: center; background: #fce7b0; border-radius: 12px; padding: 10px 14px; font-weight: 700; }
+.balance strong { font-size: 30px; }

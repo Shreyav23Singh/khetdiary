@@ -19,8 +19,12 @@ export function useSpeech(onSentence) {
 
   function start(language) {
     const recognition = new Recognition()
+    // recognition.lang = language // 'hi-IN' or 'en-IN'
+    // recognition.interimResults = true // show words while speaking
+    // let sentence = ''
     recognition.lang = language // 'hi-IN' or 'en-IN'
     recognition.interimResults = true // show words while speaking
+    recognition.continuous = true // keep listening through pauses, until the user stops
     let sentence = ''
 
     recognition.onresult = (event) => {

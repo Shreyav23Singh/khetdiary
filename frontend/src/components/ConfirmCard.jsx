@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { speak } from '../hooks/useSpeech'
 import { rupees } from '../services/api'
 
 const CATEGORIES = ['Labour', 'Fertiliser', 'Seed', 'Irrigation', 'Spray', 'Tractor', 'Other']
@@ -7,7 +8,20 @@ const CATEGORIES = ['Labour', 'Fertiliser', 'Seed', 'Irrigation', 'Spray', 'Trac
 const toNumber = (value) => (value === '' ? null : Number(value))
 
 // shows what the app understood, so the user can correct it before saving
-function ConfirmCard({ draft, saving, onSave, onCancel }) {
+function ConfirmCard({ draft, language, saving, onSave, onCancel }) {
+  // "3 mazdoor, 1000 rupaye" is unclear: is 1000 for each one, or for all?
+  const unclear = draft.quantity > 1 && draft.amount !== null && draft.rate === null
+  const [asking, setAsking] = useState(unclear) // true until the user answers
+
+  // ask the question aloud once, when the card opens
+  useEffect(() => {
+    if (!unclear) return
+    const question = language === 'hi-IN'
+      ? `${draft.amount} रुपये हर एक के हैं, या सब मिलाकर?`
+      : `Is ${draft.amount} rupees for each one, or the total?`
+    speak(question, language)
+  }, [])
+
   // the form starts with the parser's answer; ?? means "if missing, use this"
   const [form, setForm] = useState({
     crop: draft.crop ?? '',
@@ -17,8 +31,15 @@ function ConfirmCard({ draft, saving, onSave, onCancel }) {
     amount: draft.amount ?? '',
   })
 
+  // the user's answer: the money is for each one
+  function chooseEach() {
+    setForm({ ...form, rate: draft.amount, amount: draft.quantity * draft.amount })
+    setAsking(false)
+  }
+
   // runs whenever the user edits a box
   function change(field, value) {
+    setAsking(false) // editing by hand also answers the question
     const next = { ...form, [field]: value } // copy the form, change one field
     const isPart = field === 'quantity' || field === 'rate'
     if (isPart && next.quantity !== '' && next.rate !== '') {
@@ -28,8 +49,8 @@ function ConfirmCard({ draft, saving, onSave, onCancel }) {
     setForm(next) // React redraws the screen
   }
 
-  // save is allowed only with a crop and an amount above zero
-  const canSave = form.crop.trim() !== '' && Number(form.amount) > 0
+  // save is allowed only after answering, with a crop and an amount above zero
+  const canSave = !asking && form.crop.trim() !== '' && Number(form.amount) > 0
 
   function submit(event) {
     event.preventDefault() // stop the page from reloading
@@ -47,6 +68,22 @@ function ConfirmCard({ draft, saving, onSave, onCancel }) {
     <form className="card" onSubmit={submit}>
       <h2>Kya yeh sahi hai?</h2>
       <p className="quote">"{draft.originalText}"</p>
+
+      {/* the clarifying question with two answers */}
+      {asking && (
+        <>
+          <p className="ask" role="alert">
+            {rupees(draft.amount)} har ek ke hain, ya {draft.quantity} ka total?
+          </p>
+          <button type="button" className="secondary" onClick={chooseEach}>
+            Har ek ke: total {rupees(draft.quantity * draft.amount)}
+          </button>
+          <button type="button" className="secondary" onClick={() => setAsking(false)}>
+            Sabka total: {rupees(draft.amount)} (har ek lagbhag{' '}
+            {rupees(Math.round(draft.amount / draft.quantity))})
+          </button>
+        </>
+      )}
 
       <label>
         Fasal
@@ -83,7 +120,7 @@ function ConfirmCard({ draft, saving, onSave, onCancel }) {
       </label>
       {!(Number(form.amount) > 0) && <p className="ask">Kitne rupaye? Raashi likhiye.</p>}
 
-      {Number(form.amount) > 0 && <p className="total">{rupees(form.amount)}</p>}
+      {!asking && Number(form.amount) > 0 && <p className="total">{rupees(form.amount)}</p>}
 
       <button className="primary" disabled={!canSave || saving}>
         Haan, save karein

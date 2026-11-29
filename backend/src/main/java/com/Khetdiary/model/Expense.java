@@ -7,6 +7,7 @@ import jakarta.persistence.GeneratedValue; // value made automatically
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id; // primary key
 import java.time.LocalDate; // date without time
+import jakarta.persistence.Column;
 
 @Entity 
 public class Expense {
@@ -21,6 +22,8 @@ public class Expense {
     public Double rate;
     public Double amount;
     public LocalDate expenseDate;
+    @Column(length = 2000) 
     public String originalText;
+    public Double advance;
 
 }

@@ -28,7 +28,12 @@ public class ParserService {
             "liye", "khet", "fasal", "beej", "लिए", "खेत", "फसल", "बीज");
     private static final List<String> NOT_CROPS = List.of(
             "khet", "fasal", "is", "us", "aaj", "kal", "bazaar", "dukaan",
-            "खेत", "फसल", "इस", "उस", "आज", "कल", "बाजार", "दुकान");
+            "खेत", "फसल", "इस", "उस", "आज", "कल", "बाजार", "दुकान",
+            "sab", "faslon", "सब", "सभी", "फसलों");
+    // words allowed between "advance" and its amount: "advance maine diya 3000"
+    private static final List<String> ADVANCE_FILLERS = List.of(
+            "diya", "diye", "de", "diya.", "kiya", "mein", "me", "ke", "ka", "of", "was", "is",
+            "as", "maine", "दिया", "दिए", "दे", "किया", "में", "के", "का", "मैंने");
 
     // example: "Okra" -> [okra, bhindi]
     private final Map<String, List<String>> crops = new LinkedHashMap<>();
@@ -84,7 +89,10 @@ public class ParserService {
         return Normalizer.normalize(text.toLowerCase(), Normalizer.Form.NFD) // small letters, split letters
                 .replace("\u093C", "") // remove the Hindi dot (nukta)
                 .replaceAll("(?<=\\d),(?=\\d)", "") // 1,200 becomes 1200
-                .replace("₹", " ₹ "); // ₹500 becomes ₹ 500
+                .replace("₹", " ₹ ") // ₹500 becomes ₹ 500
+                .replaceAll("(?<=\\d)-(?=\\d)", " ") // 500-500 becomes 500 500
+                // join two-word crop names: "patta gobhi" becomes "pattagobhi"
+                .replaceAll("(patta|band|phool|phul|पत्ता|बंद|फूल|cauli|lady) +(?=gobhi|gobi|गोभी|flower|finger)", "$1");
     }
 
     // breaks a sentence into words
@@ -113,13 +121,60 @@ public class ParserService {
         if (word.matches("\\d+(\\.\\d+)?")) { // digits, with optional decimal
             return Double.valueOf(word); // text "500" becomes 500.0
         }
-        for (int n = 1; n <= 10; n++) { // check number words 1 to 10
-            // is the word listed under number.n ?
-            if (otherWords.getOrDefault("number." + n, List.of()).contains(word)) {
-                return (double) n; // e.g. "teen" gives 3.0
+        for (var entry : otherWords.entrySet()) { // number.1, number.2, number.1.5 ...
+            if (entry.getKey().startsWith("number.") && entry.getValue().contains(word)) {
+                return Double.valueOf(entry.getKey().substring(7)); // e.g. "teen" gives 3.0
             }
         }
         return null; // not a number
+    }
+
+    // 100 for "sau", 1000 for "hazaar", 100000 for "lakh"; null for other words
+    private Double readMultiplier(String word) {
+        for (var entry : otherWords.entrySet()) {
+            if (entry.getKey().startsWith("multiplier.") && entry.getValue().contains(word)) {
+                return Double.valueOf(entry.getKey().substring(11)); // text after "multiplier."
+            }
+        }
+        return null;
+    }
+
+    // joins spoken numbers: "ek hazaar do sau" becomes "1200"
+    private List<String> joinNumbers(List<String> words) {
+        List<String> result = new ArrayList<>();
+        int i = 0;
+        while (i < words.size()) {
+            double sum = 0; // value built so far
+            double last = Double.MAX_VALUE; // last multiplier used; the next must be smaller
+            int j = i; // position we are reading
+            while (j < words.size()) {
+                Double number = readNumber(words.get(j));
+                int at = number == null ? j : j + 1; // where "sau" should be
+                Double multiplier = at < words.size() ? readMultiplier(words.get(at)) : null;
+                if (multiplier == null || multiplier >= last) {
+                    break; // the big number has ended
+                }
+                sum += (number == null ? 1 : number) * multiplier; // "hazaar" alone is 1000
+                last = multiplier;
+                j = at + 1; // jump past the words we used
+            }
+            if (j == i) { // no big number here: keep the word
+                result.add(words.get(i));
+                i++;
+                continue;
+            }
+            // a smaller ending, like the 50 in "do sau 50"
+            Double rest = j < words.size() ? readNumber(words.get(j)) : null;
+            String afterRest = j + 1 < words.size() ? words.get(j + 1) : "";
+            if (rest != null && rest < last && !isType(afterRest, "units")
+                    && readMultiplier(afterRest) == null) {
+                sum += rest;
+                j++;
+            }
+            result.add(String.valueOf(Math.round(sum))); // store as digits
+            i = j;
+        }
+        return result;
     }
 
     // does the word start with a word of this type? "rupees" matches "rupee"
@@ -142,7 +197,7 @@ public class ParserService {
                     || (OF_WORDS.contains(next) && AFTER_OF_WORDS.contains(afterNext));
             // skip words that are clearly not a crop
             boolean notCrop = NOT_CROPS.contains(word) || readNumber(word) != null
-                    || isType(word, "units") || isType(word, "rupee")
+                    || isType(word, "units") || isType(word, "rupee") || isType(word, "advance")
                     || isExactly(word, "each") || find(categories, List.of(word)) != null;
             if (marker && !notCrop) {
                 // make the first letter capital: tinda becomes Tinda
@@ -152,10 +207,70 @@ public class ParserService {
         return null; // no guess possible
     }
 
+    // is this number a price for one? like "750 har ek" or "har ek 750"
+    private boolean isRate(List<String> words, int i) {
+        int after = i + 1;
+        if (after < words.size() && isType(words.get(after), "rupee")) {
+            after++; // skip "rupaye"
+        }
+        if (after < words.size() && isExactly(words.get(after), "each")) {
+            return true; // "750 rupaye har"
+        }
+        for (int back = i - 1; back >= Math.max(0, i - 3); back--) {
+            if (isExactly(words.get(back), "each")) {
+                return true; // "har ek labor 750"
+            }
+            Double number = readNumber(words.get(back));
+            if (number != null && number != 1) {
+                break; // another number sits in between
+            }
+        }
+        return false;
+    }
+
+    // looks from "advance" in one direction (+1 or -1) for its amount; -1 if none
+    private int searchAdvance(List<String> words, int from, int step) {
+        for (int i = from + step; i >= 0 && i < words.size(); i += step) {
+            String word = words.get(i);
+            String next = i + 1 < words.size() ? words.get(i + 1) : "";
+            if (readNumber(word) != null && word.matches("\\d+(\\.\\d+)?")) {
+                // not a count like "17 labour", and not a price for one
+                return isType(next, "units") || isRate(words, i) ? -1 : i;
+            }
+            if (!ADVANCE_FILLERS.contains(word) && !isType(word, "rupee")) {
+                return -1; // some other word: stop looking
+            }
+        }
+        return -1;
+    }
+
+    // position of the advance amount in the sentence; -1 if there is no advance
+    private int findAdvance(List<String> words) {
+        for (int k = 0; k < words.size(); k++) {
+            if (!isType(words.get(k), "advance")) {
+                continue;
+            }
+            // 1) the number right after: "advance 3000", "advance ₹ 3000"
+            for (int i = k + 1; i < Math.min(words.size(), k + 3); i++) {
+                if (words.get(i).matches("\\d+(\\.\\d+)?")) {
+                    return i;
+                }
+                if (!isType(words.get(i), "rupee")) {
+                    break;
+                }
+            }
+            // 2) a bit later: "advance diya 3000"; 3) before: "3000 rupaye advance"
+            int later = searchAdvance(words, k, 1);
+            return later >= 0 ? later : searchAdvance(words, k, -1);
+        }
+        return -1;
+    }
+
     // main method, called by the controller
     public ParseResult parse(String text) {
         String original = text == null ? "" : text; // avoid error if text is missing
-        List<String> words = split(clean(original)); // clean, then split
+        // clean, split into words, then turn "paanch sau" into "500"
+        List<String> words = joinNumbers(split(clean(original)));
 
         Double quantity = null; // how many (3 mazdoor)
         Double money = null; // number next to a rupee word
@@ -163,7 +278,13 @@ public class ParserService {
         boolean singleUnit = false; // true if we heard "ek bag"
         boolean perUnit = false; // true if money is the price of ONE
 
+        int advanceAt = findAdvance(words); // where the advance amount is
+        Double advance = advanceAt < 0 ? null : readNumber(words.get(advanceAt));
+
         for (int i = 0; i < words.size(); i++) { // look at every word
+            if (i == advanceAt) {
+                continue; // advance is not the price or the cost
+            }
             String word = words.get(i);
             String previous = i > 0 ? words.get(i - 1) : ""; // word before
             String next = i + 1 < words.size() ? words.get(i + 1) : ""; // word after
@@ -178,6 +299,10 @@ public class ParserService {
                 continue; // go to the next word
             }
 
+            if (value >= 10 && value.equals(readNumber(previous))) {
+                perUnit = true; // "500 500 rupaye" means 500 for each one
+            }
+
             if (value < 100 && isType(next, "units")) { // "3 mazdoor", "2 bag"
                 if (value == 1) {
                     singleUnit = true; // remember "ek bag"
@@ -186,8 +311,9 @@ public class ParserService {
                 }
             } else if (isType(next, "rupee") || isType(previous, "rupee")) {
                 money = value; // "500 rupaye" or "₹ 500"
-            } else if (word.matches("\\d+(\\.\\d+)?")) {
-                plainNumber = value; // digits without a hint
+            } else if (word.matches("\\d+(\\.\\d+)?")
+                    && (plainNumber == null || value > plainNumber)) {
+                plainNumber = value; // biggest number without a hint, likely the money
             }
         }
 
@@ -214,8 +340,8 @@ public class ParserService {
             crop = guessCrop(words); // otherwise guess
         }
 
-        // order: crop, category, quantity, rate, amount, original sentence
+        // order: crop, category, quantity, rate, amount, advance, original sentence
         return new ParseResult(crop, find(categories, words),
-                quantity, rate, amount, original);
+                quantity, rate, amount, advance, original);
     }
 }
