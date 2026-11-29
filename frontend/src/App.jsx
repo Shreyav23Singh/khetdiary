@@ -6,6 +6,7 @@ import HowTo from './components/HowTo'
 import MicButton from './components/MicButton'
 import { speak, useSpeech } from './hooks/useSpeech'
 import { getExpenses, getTotals, parseText, rupees, saveExpense } from './services/api'
+import { TEXT } from './text'
 import './App.css'
 
 // a sentence with these words is a question, not a new expense
@@ -17,10 +18,11 @@ function App() {
   const [draft, setDraft] = useState(null) // parser's answer, waiting for confirm
   const [totals, setTotals] = useState([])
   const [expenses, setExpenses] = useState([])
-  const [message, setMessage] = useState('')
+  const [message, setMessage] = useState('') // a key from TEXT, like 'saved'
   const [saving, setSaving] = useState(false)
   const [language, setLanguage] = useState('hi-IN')
   const [answer, setAnswer] = useState(null) // reply to a question
+  const t = TEXT[language] // all screen words in the chosen language
 
   // gets saved data from the backend
   function loadData() {
@@ -29,7 +31,7 @@ function App() {
         setTotals(newTotals)
         setExpenses(newExpenses)
       })
-      .catch(() => setMessage('Server se connect nahi ho paaya.'))
+      .catch(() => setMessage('noServer'))
   }
 
   useEffect(() => {
@@ -44,14 +46,14 @@ function App() {
       ? latest.filter((item) => item.crop.toLowerCase() === crop.toLowerCase())
       : latest
     const total = rows.reduce((sum, item) => sum + item.total, 0)
-    setAnswer({ title: crop ?? 'Sabhi faslein', total })
+    setAnswer({ crop, total })
     const reply = language === 'hi-IN'
       ? `${crop ?? 'सभी फसलों'} पर कुल खर्चा ${total} रुपये`
       : `Total spent on ${crop ?? 'all crops'} is ${total} rupees`
     speak(reply, language)
   }
 
-  // step 1: used by voice, typing and example buttons
+  // step 1: used by both voice and typing
   async function handleSentence(sentence) {
     setText(sentence)
     setMessage('')
@@ -59,7 +61,6 @@ function App() {
     setDraft(null) // close any old confirm card
     try {
       const result = await parseText(sentence)
-      // a question has a question word AND no money amount
       if (QUESTION.test(sentence) && result.amount === null) {
         await answerQuestion(result.crop)
         setText('')
@@ -67,14 +68,14 @@ function App() {
         setDraft(result)
       }
     } catch {
-      setMessage('Samajh nahi paaye. Phir koshish karein.')
+      setMessage('notUnderstood')
     }
   }
 
   const voice = useSpeech(handleSentence) // microphone
 
   function submitTyped(event) {
-    event.preventDefault() // stop the page from reloading
+    event.preventDefault()
     if (text.trim() !== '') handleSentence(text.trim())
   }
 
@@ -85,10 +86,10 @@ function App() {
       await saveExpense(expense)
       setDraft(null)
       setText('')
-      setMessage('Kharcha save ho gaya ✓')
+      setMessage('saved')
       loadData() // refresh totals
     } catch {
-      setMessage('Save nahi hua. Phir koshish karein.')
+      setMessage('saveFailed')
     } finally {
       setSaving(false)
     }
@@ -99,12 +100,12 @@ function App() {
       <header>
         <div className="wrap head">
           <h1>KhetDiary</h1>
-          <span className="badge">Voice-first · हिंदी + English</span>
+          <span className="badge">{t.badge}</span>
         </div>
       </header>
 
       <main className="wrap">
-        {message && <p className="message" role="status">{message}</p>}
+        {message && <p className="message" role="status">{t[message]}</p>}
 
         {/* top panel. phone: mic first. laptop: text left, mic right */}
         <div className="hero">
@@ -112,39 +113,37 @@ function App() {
           <div className="action">
             {answer && (
               <section className="answer" role="status">
-                <span>{answer.title} par kul kharcha</span>
+                <span>{t.answerTitle(answer.crop)}</span>
                 <strong>{rupees(answer.total)}</strong>
               </section>
             )}
 
             {/* confirm card if we have a draft, otherwise the mic */}
             {draft ? (
-              // <ConfirmCard draft={draft} saving={saving} onSave={save}
-              //   onCancel={() => setDraft(null)} />
-                            <ConfirmCard draft={draft} language={language} saving={saving} onSave={save}
-                onCancel={() => setDraft(null)} />
+              <ConfirmCard t={t} draft={draft} language={language} saving={saving}
+                onSave={save} onCancel={() => setDraft(null)} />
             ) : (
-              <MicButton voice={voice} language={language} onLanguage={setLanguage} />
+              <MicButton t={t} voice={voice} language={language} onLanguage={setLanguage} />
             )}
           </div>
 
           {/* headline, typing box, examples */}
           <div className="intro">
-            <h2>Kharcha boliye, fasal ki laagat jaaniye</h2>
-            <p>Mazdoor, khad, beej ya dawai: ek vakya boliye, hisaab fasal ke hisaab se jud jayega.</p>
+            <h2>{t.headline}</h2>
+            <p>{t.intro}</p>
             <form className="type-row" onSubmit={submitTyped}>
-              <input aria-label="Ya type karein" value={text}
-                onChange={(e) => setText(e.target.value)} placeholder="Ya yahan type karein" />
-              <button>Aage</button>
+              <input aria-label={t.typeLabel} value={text}
+                onChange={(e) => setText(e.target.value)} placeholder={t.typePlaceholder} />
+              <button>{t.next}</button>
             </form>
-            <HowTo language={language} onTry={handleSentence} />
+            <HowTo t={t} language={language} onTry={handleSentence} />
           </div>
         </div>
 
         {/* saved money */}
         <div className="dashboard">
-          <CropTotals totals={totals} />
-          <ExpenseList expenses={expenses} />
+          <CropTotals t={t} totals={totals} />
+          <ExpenseList t={t} expenses={expenses} />
         </div>
       </main>
     </>

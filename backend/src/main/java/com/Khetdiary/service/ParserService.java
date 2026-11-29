@@ -33,7 +33,8 @@ public class ParserService {
     // words allowed between "advance" and its amount: "advance maine diya 3000"
     private static final List<String> ADVANCE_FILLERS = List.of(
             "diya", "diye", "de", "diya.", "kiya", "mein", "me", "ke", "ka", "of", "was", "is",
-            "as", "maine", "दिया", "दिए", "दे", "किया", "में", "के", "का", "मैंने");
+            "as", "maine", "दिया", "दिए", "दे", "किया", "में", "के", "का", "मैंने",
+            "a", "an", "the", "i", "already", "paid", "gave", "given", "have");
 
     // example: "Okra" -> [okra, bhindi]
     private final Map<String, List<String>> crops = new LinkedHashMap<>();
@@ -89,8 +90,13 @@ public class ParserService {
         return Normalizer.normalize(text.toLowerCase(), Normalizer.Form.NFD) // small letters, split letters
                 .replace("\u093C", "") // remove the Hindi dot (nukta)
                 .replaceAll("(?<=\\d),(?=\\d)", "") // 1,200 becomes 1200
+                // the browser may write "paanch sau chaar" as "₹500 ₹4": join to ₹504
+                .replaceAll("₹ ?([1-9]\\d*)00 ₹ ?([1-9])(?!\\d)", "₹$10$2")
+                .replaceAll("₹ ?([1-9]\\d*)00 ₹ ?([1-9]\\d)(?!\\d)", "₹$1$2")
                 .replace("₹", " ₹ ") // ₹500 becomes ₹ 500
                 .replaceAll("(?<=\\d)-(?=\\d)", " ") // 500-500 becomes 500 500
+                // "ek ek" or "ek-ek" means "each one", so write it as "har"
+                .replaceAll("(?<!\\S)(एक[- ]एक|ek[- ]ek)(?!\\S)|प्रत्येक|हरेक", "हर")
                 // join two-word crop names: "patta gobhi" becomes "pattagobhi"
                 .replaceAll("(patta|band|phool|phul|पत्ता|बंद|फूल|cauli|lady) +(?=gobhi|gobi|गोभी|flower|finger)", "$1");
     }
@@ -266,6 +272,33 @@ public class ParserService {
         return -1;
     }
 
+    // "advance to each worker": was this advance given to every one?
+    private boolean advanceForEach(List<String> words, int at) {
+        for (int k = 0; k < words.size(); k++) {
+            if (!isType(words.get(k), "advance")) {
+                continue;
+            }
+            int i = Math.max(k, at) + 1; // first word after "advance" and its amount
+            if (i < words.size() && List.of("to", "for").contains(words.get(i))) {
+                i++; // skip "to" in "to each worker"
+            }
+            return i < words.size() && List.of("each", "every").contains(words.get(i));
+        }
+        return false;
+    }
+
+    // is there another number that can be the price? (not this one, not the advance)
+    private boolean hasOtherPrice(List<String> words, int current, int advanceAt) {
+        for (int i = 0; i < words.size(); i++) {
+            String next = i + 1 < words.size() ? words.get(i + 1) : "";
+            if (i != current && i != advanceAt && words.get(i).matches("\\d+(\\.\\d+)?")
+                    && !isType(next, "units")) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     // main method, called by the controller
     public ParseResult parse(String text) {
         String original = text == null ? "" : text; // avoid error if text is missing
@@ -303,7 +336,9 @@ public class ParserService {
                 perUnit = true; // "500 500 rupaye" means 500 for each one
             }
 
-            if (value < 100 && isType(next, "units")) { // "3 mazdoor", "2 bag"
+            // "3 mazdoor", "2 bag"; a big count like "800 mazdoor" needs a separate price,
+            // because "500 mazdoor ko diye" alone means 500 rupees
+            if (isType(next, "units") && (value < 100 || hasOtherPrice(words, i, advanceAt))) {
                 if (value == 1) {
                     singleUnit = true; // remember "ek bag"
                 } else {
@@ -333,6 +368,11 @@ public class ParserService {
         if (money != null && quantity != null && perUnit) {
             rate = money; // price of one
             amount = quantity * rate; // total
+        }
+
+        // advance for each worker: 500 to each of 13 workers is 6500
+        if (advance != null && quantity != null && advanceForEach(words, advanceAt)) {
+            advance = advance * quantity;
         }
 
         String crop = find(crops, words); // known crop first

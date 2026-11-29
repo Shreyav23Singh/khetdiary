@@ -3,13 +3,6 @@ import { useRef, useState } from 'react'
 // the browser's speech recognition (Chrome calls it webkitSpeechRecognition)
 const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition
 
-// friendly messages for common microphone errors
-const ERRORS = {
-  'not-allowed': 'Microphone ki permission dijiye.',
-  'no-speech': 'Kuch sunai nahi diya. Phir boliye.',
-  network: 'Voice ke liye internet chahiye. Aap type bhi kar sakte hain.',
-}
-
 // custom hook: all the listening logic in one place
 export function useSpeech(onSentence) {
   const [listening, setListening] = useState(false)
@@ -19,9 +12,6 @@ export function useSpeech(onSentence) {
 
   function start(language) {
     const recognition = new Recognition()
-    // recognition.lang = language // 'hi-IN' or 'en-IN'
-    // recognition.interimResults = true // show words while speaking
-    // let sentence = ''
     recognition.lang = language // 'hi-IN' or 'en-IN'
     recognition.interimResults = true // show words while speaking
     recognition.continuous = true // keep listening through pauses, until the user stops
@@ -34,8 +24,7 @@ export function useSpeech(onSentence) {
         .join(' ')
       setHeard(sentence)
     }
-    recognition.onerror = (event) =>
-      setError(ERRORS[event.error] ?? 'Awaaz samajh nahi aayi. Phir boliye.')
+    recognition.onerror = (event) => setError(event.error) // the screen shows the message
     recognition.onend = () => {
       setListening(false)
       if (sentence.trim()) onSentence(sentence.trim()) // send to the app

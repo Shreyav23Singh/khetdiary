@@ -8,18 +8,23 @@ const CATEGORIES = ['Labour', 'Fertiliser', 'Seed', 'Irrigation', 'Spray', 'Trac
 const toNumber = (value) => (value === '' ? null : Number(value))
 
 // shows what the app understood, so the user can correct it before saving
-function ConfirmCard({ draft, language, saving, onSave, onCancel }) {
+function ConfirmCard({ t, draft, language, saving, onSave, onCancel }) {
   // "3 mazdoor, 1000 rupaye" is unclear: is 1000 for each one, or for all?
   const unclear = draft.quantity > 1 && draft.amount !== null && draft.rate === null
   const [asking, setAsking] = useState(unclear) // true until the user answers
 
-  // ask the question aloud once, when the card opens
+  // speak once when the card opens: ask the question, or tell the balance
   useEffect(() => {
-    if (!unclear) return
-    const question = language === 'hi-IN'
-      ? `${draft.amount} रुपये हर एक के हैं, या सब मिलाकर?`
-      : `Is ${draft.amount} rupees for each one, or the total?`
-    speak(question, language)
+    const hindi = language === 'hi-IN'
+    if (unclear) {
+      speak(hindi ? `${draft.amount} रुपये हर एक के हैं, या सब मिलाकर?`
+        : `Is ${draft.amount} rupees for each one, or the total?`, language)
+    } else if (draft.advance && draft.amount) {
+      const left = draft.amount - draft.advance
+      if (left >= 0) {
+        speak(hindi ? `बाकी ${left} रुपये देने हैं` : `Balance to pay is ${left} rupees`, language)
+      }
+    }
   }, [])
 
   // the form starts with the parser's answer; ?? means "if missing, use this"
@@ -29,6 +34,7 @@ function ConfirmCard({ draft, language, saving, onSave, onCancel }) {
     quantity: draft.quantity ?? '',
     rate: draft.rate ?? '',
     amount: draft.amount ?? '',
+    advance: draft.advance ?? '', // money already paid
   })
 
   // the user's answer: the money is for each one
@@ -49,7 +55,10 @@ function ConfirmCard({ draft, language, saving, onSave, onCancel }) {
     setForm(next) // React redraws the screen
   }
 
-  // save is allowed only after answering, with a crop and an amount above zero
+  // balance = total cost minus advance
+  const balance = Number(form.amount) - Number(form.advance)
+
+  // save is allowed only with a crop and an amount above zero
   const canSave = !asking && form.crop.trim() !== '' && Number(form.amount) > 0
 
   function submit(event) {
@@ -60,39 +69,39 @@ function ConfirmCard({ draft, language, saving, onSave, onCancel }) {
       quantity: toNumber(form.quantity),
       rate: toNumber(form.rate),
       amount: Number(form.amount),
+      advance: toNumber(form.advance),
       originalText: draft.originalText,
     })
   }
 
   return (
     <form className="card" onSubmit={submit}>
-      <h2>Kya yeh sahi hai?</h2>
+      <h2>{t.confirmTitle}</h2>
       <p className="quote">"{draft.originalText}"</p>
 
-      {/* the clarifying question with two answers */}
       {asking && (
         <>
           <p className="ask" role="alert">
-            {rupees(draft.amount)} har ek ke hain, ya {draft.quantity} ka total?
+            {t.askEachOrTotal(rupees(draft.amount), draft.quantity)}
           </p>
           <button type="button" className="secondary" onClick={chooseEach}>
-            Har ek ke: total {rupees(draft.quantity * draft.amount)}
+            {t.eachButton(rupees(draft.quantity * draft.amount))}
           </button>
           <button type="button" className="secondary" onClick={() => setAsking(false)}>
-            Sabka total: {rupees(draft.amount)} (har ek lagbhag{' '}
-            {rupees(Math.round(draft.amount / draft.quantity))})
+            {t.totalButton(rupees(draft.amount),
+              rupees(Math.round(draft.amount / draft.quantity)))}
           </button>
         </>
       )}
 
       <label>
-        Fasal
+        {t.crop}
         <input value={form.crop} onChange={(e) => change('crop', e.target.value)} />
       </label>
-      {form.crop.trim() === '' && <p className="ask">Kaunsi fasal? Naam likhiye.</p>}
+      {form.crop.trim() === '' && <p className="ask">{t.askCrop}</p>}
 
       <label>
-        Kharcha kis cheez ka
+        {t.category}
         <select value={form.category} onChange={(e) => change('category', e.target.value)}>
           {CATEGORIES.map((name) => (
             <option key={name}>{name}</option>
@@ -102,31 +111,43 @@ function ConfirmCard({ draft, language, saving, onSave, onCancel }) {
 
       <div className="row">
         <label>
-          Kitne
+          {t.quantity}
           <input type="number" min="0" step="any" value={form.quantity}
             onChange={(e) => change('quantity', e.target.value)} />
         </label>
         <label>
-          Har ek (₹)
+          {t.rate}
           <input type="number" min="0" step="any" value={form.rate}
             onChange={(e) => change('rate', e.target.value)} />
         </label>
       </div>
 
       <label>
-        Kul kharcha (₹)
+        {t.amount}
         <input type="number" min="0" step="any" value={form.amount}
           onChange={(e) => change('amount', e.target.value)} />
       </label>
-      {!(Number(form.amount) > 0) && <p className="ask">Kitne rupaye? Raashi likhiye.</p>}
+      {!(Number(form.amount) > 0) && <p className="ask">{t.askAmount}</p>}
 
       {!asking && Number(form.amount) > 0 && <p className="total">{rupees(form.amount)}</p>}
 
+      <label>
+        {t.advanceLabel}
+        <input type="number" min="0" step="any" value={form.advance}
+          onChange={(e) => change('advance', e.target.value)} />
+      </label>
+      {!asking && Number(form.advance) > 0 && Number(form.amount) > 0 && (
+        <p className="balance">
+          {balance >= 0 ? t.balanceDue : t.paidExtra}
+          <strong>{rupees(Math.abs(balance))}</strong>
+        </p>
+      )}
+
       <button className="primary" disabled={!canSave || saving}>
-        Haan, save karein
+        {t.save}
       </button>
       <button type="button" className="secondary" onClick={onCancel}>
-        Cancel
+        {t.cancel}
       </button>
     </form>
   )

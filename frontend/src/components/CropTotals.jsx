@@ -1,7 +1,7 @@
 import { rupees } from '../services/api'
 
 // summary numbers, then the total cost of every crop
-function CropTotals({ totals }) {
+function CropTotals({ t, totals }) {
   // the biggest total gets a full-width bar
   const biggest = Math.max(...totals.map((item) => item.total), 1)
   // add all crop totals: start at 0, add one by one
@@ -11,26 +11,24 @@ function CropTotals({ totals }) {
 
   return (
     <>
-      {/* three summary cards */}
-      <section className="stats" aria-label="Saaraansh">
+      <section className="stats" aria-label={t.summary}>
         <div className="stat main-stat">
-          <span>Kul kharcha</span>
+          <span>{t.totalSpend}</span>
           <strong>{rupees(sum)}</strong>
         </div>
         <div className="stat">
-          <span>Faslein</span>
+          <span>{t.cropCount}</span>
           <strong>{totals.length}</strong>
         </div>
         <div className="stat">
-          <span>Sabse zyada kharcha</span>
-          {/* show a dash if nothing is saved yet */}
+          <span>{t.topCrop}</span>
           <strong>{top ? top.crop : '—'}</strong>
         </div>
       </section>
 
       <section className="card">
-        <h2>Fasal ka hisaab</h2>
-        {totals.length === 0 && <p className="muted">Abhi koi kharcha nahi.</p>}
+        <h2>{t.cropWise}</h2>
+        {totals.length === 0 && <p className="muted">{t.empty}</p>}
         {totals.map((item) => (
           <div key={item.crop}>
             <div className="line">
