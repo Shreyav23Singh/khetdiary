@@ -1,0 +1,74 @@
+//save , list and totals APIs 
+package com.Khetdiary.controller;
+
+import com.Khetdiary.dto.CropTotal;
+import com.Khetdiary.model.Expense;
+import com.Khetdiary.repository.ExpenseRepository;
+import java.time.LocalDate;
+import java.time.ZoneId;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import org.springframework.data.domain.Sort;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestController 
+@RequestMapping ("/api")
+public class ExpenseController {
+    private final ExpenseRepository repository;
+
+    public ExpenseController(ExpenseRepository repository) {
+        this.repository = repository;
+    }
+
+    @PostMapping ("/expenses")
+    public Expense save(@RequestBody Expense expense){
+        if(expense.crop == null || expense.crop.isBlank() || expense.amount == null || expense.amount <= 0){
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Crop and amount are required");
+
+        }
+        String crop = expense.crop.trim(); // remove extra spaces
+
+        expense.crop = crop.substring(0 , 1).toUpperCase() + crop.substring(1);
+        if(expense.category == null || expense.category.isBlank()){
+            expense.category = "Other";
+        }
+
+        expense.id = null; // always create a new row, do not update an existing row
+        expense.expenseDate = LocalDate.now(ZoneId.of("Asia/Kolkata"));     // current date in India
+        return repository.save(expense); // save to database and return the saved row
+
+    }
+
+    @GetMapping ("/expenses") // all expenses , newest first
+    public List<Expense> list(){
+        return repository.findAll(Sort.by(Sort.Direction.DESC, "id"));
+    } 
+
+    @GetMapping ("/totals") // total amount for each crop, newest first
+    public List<CropTotal> totals(){
+        Map<String , Double> sums = new LinkedHashMap<>();
+        for(Expense expense : repository.findAll()){
+            sums.merge(expense.crop, expense.amount, Double::sum); // add amount to the sum for this crop
+        }
+        return sums.entrySet().stream()
+                .map(entry -> new CropTotal(entry.getKey(), entry.getValue()))
+                .sorted((a, b) -> Double.compare(b.total(), a.total())) 
+                .toList();// sort by total amount descending
+    }
+
+
+
+
+
+    
+
+
+    
+}
