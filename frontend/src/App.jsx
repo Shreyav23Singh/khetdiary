@@ -3,12 +3,15 @@ import ConfirmCard from './components/ConfirmCard'
 import BudgetCard from './components/BudgetCard'
 import CropTotals from './components/CropTotals'
 import ExpenseList from './components/ExpenseList'
+import SaleCard from './components/SaleCard'
+import SummaryCard from './components/SummaryCard'
 import HowTo from './components/HowTo'
 import MicButton from './components/MicButton'
 import { repeatLast, speak, useSpeech } from './hooks/useSpeech'
-import { deleteExpense, getBudget, getExpenses, getTotals, parseText, rupees, saveBudget, saveExpense } from './services/api'
+import { deleteExpense, deleteSale, getBudget, getExpenses, getSales, getSummary, getTotals, parseText, rupees,
+  saveBudget, saveConfirmation, saveExpense, saveSale } from './services/api'
 import { TEXT } from './text'
-import { NO_WORDS, YES_WORDS, hasWord, isRepeat } from './voiceWords'
+import { NO_WORDS, RECEIVED_WORDS, YES_WORDS, hasWord, isRepeat } from './voiceWords'
 
 // "yes" for a delete also includes the word delete itself
 const DELETE_YES = [...YES_WORDS, 'delete', 'हटाओ', 'हटा', 'डिलीट']
@@ -21,6 +24,25 @@ const BUDGET = /budget|बजट/i
 // "delete the last entry", "आखिरी एंट्री हटाओ": a delete word and a last word together
 const DELETE_WORD = /delete|remove|hata|mita|हटा|मिटा|डिलीट/i
 const LAST_WORD = /last|latest|aakhri|akhri|pichh?l|आखिरी|आखरी|अंतिम|पिछल/i
+// "sold tomato for 50000", "टमाटर 50000 में बेचा": a selling word (a verb)
+const SELL_VERB = /\bsold\b|\bsell\b|becha|bechi|bika\b|बेच|बिका|बिकी/i
+// the word "sale" or "sales" as a noun
+const SALE_NOUN = /\bsales?\b|bikri|बिक्री/i
+// "season summary", "what is my profit", "मेरा मुनाफा कितना है"
+const SUMMARY = /summary|saaraansh|saaransh|saransh|profit|loss|munafa|nafa|nuksan|nuksaan|सारांश|मुनाफा|मुनाफ़ा|नफा|नफ़ा|नुकसान|लाभ|हानि/i
+// the labourer's answer: "mila" or "yes" means received
+const LABOUR_YES = [...YES_WORDS, ...RECEIVED_WORDS]
+
+// demo entries for trying the app (total 61000; sales 73000)
+const DEMO_EXPENSES = [
+  { crop: 'Tomato', category: 'Labour', quantity: 20, rate: 600, amount: 12000, advance: 5000 },
+  { crop: 'Tomato', category: 'Seed', amount: 8000 },
+  { crop: 'Tomato', category: 'Fertiliser', amount: 15000 },
+  { crop: 'Tomato', category: 'Spray', amount: 4500 },
+  { crop: 'Onion', category: 'Labour', quantity: 10, rate: 500, amount: 5000, advance: 2000 },
+  { crop: 'Onion', category: 'Irrigation', amount: 6000 },
+  { crop: 'Brinjal', category: 'Labour', quantity: 15, rate: 700, amount: 10500, advance: 10000 },
+]
 
 function App() {
   // state: when these values change, React redraws the screen
@@ -33,17 +55,25 @@ function App() {
   const [language, setLanguage] = useState('hi-IN')
   const [answer, setAnswer] = useState(null) // reply to a question
   const [budget, setBudget] = useState(null) // budget, spent and left
+  const [summary, setSummary] = useState(null) // season numbers
+  const [sales, setSales] = useState([]) // saved sales
+  const [saleDraft, setSaleDraft] = useState(null) // a sale waiting for confirm
+  const [labourId, setLabourId] = useState(null) // entry where the labourer is being asked
+  const labourRef = useRef(null) // same entry, always fresh inside voice callbacks
+  const [demoBusy, setDemoBusy] = useState(false)
   const [pendingId, setPendingId] = useState(null) // entry waiting for "yes, delete"
   const pendingRef = useRef(null) // same value, but always fresh inside voice callbacks
   const t = TEXT[language] // all screen words in the chosen language
 
   // gets saved data from the backend
   function loadData() {
-    Promise.all([getTotals(), getExpenses(), getBudget()])
-      .then(([newTotals, newExpenses, newBudget]) => {
+    Promise.all([getTotals(), getExpenses(), getBudget(), getSummary(), getSales()])
+      .then(([newTotals, newExpenses, newBudget, newSummary, newSales]) => {
         setTotals(newTotals)
         setExpenses(newExpenses)
         setBudget(newBudget)
+        setSummary(newSummary)
+        setSales(newSales)
       })
       .catch(() => setMessage('noServer'))
   }
@@ -120,12 +150,120 @@ function App() {
     speak(reply, language)
   }
 
+  // "Tomato 50000 mein becha": show a sale card, or explain what to say
+  function handleSale(result) {
+    if (result.crop && result.amount > 0) {
+      setSaleDraft({ crop: result.crop, amount: result.amount })
+    } else {
+      setMessage('saleNeed')
+      speak(t.saleNeed, language)
+    }
+  }
+
+  // reads out the season summary
+  async function handleSummary() {
+    const latest = await getSummary()
+    setSummary(latest)
+    setText('')
+    speak(t.summarySpeak(latest), language)
+  }
+
+  // saves the sale after the user confirms
+  async function saveSaleNow(crop, amount) {
+    setSaving(true)
+    try {
+      await saveSale(crop, amount)
+      setSaleDraft(null)
+      setText('')
+      setMessage('')
+      speak(t.saleSaved, language)
+      loadData()
+    } catch {
+      setMessage('saleFailed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function removeSale(sale) {
+    try {
+      await deleteSale(sale.id)
+      speak(t.spokenDeleted, language)
+      loadData()
+    } catch {
+      setMessage('deleteFailed')
+    }
+  }
+
+  // asks the labourer aloud: "did you receive 5000 rupees?", then listens
+  function askLabourer(expense) {
+    labourRef.current = expense
+    setLabourId(expense.id)
+    const money = expense.advance > 0 ? expense.advance : expense.amount // the advance, or the full amount
+    speak(t.labourAsk(money), language, () => { if (labourRef.current) voice.start(language, true) })
+  }
+
+  function stopLabourer() {
+    labourRef.current = null
+    setLabourId(null)
+    window.speechSynthesis?.cancel()
+    voice.stop()
+  }
+
+  // the labourer's spoken answer
+  async function answerLabourer(sentence) {
+    const expense = labourRef.current
+    if (isRepeat(sentence)) { // "sorry, what?": ask again
+      repeatLast(language, () => { if (labourRef.current) voice.start(language, true) })
+      return
+    }
+    const no = hasWord(sentence, NO_WORDS) // "no" first, so "nahi mila" is a no
+    if (!no && !hasWord(sentence, LABOUR_YES)) { // not clear: ask again
+      speak(t.labourAgain, language, () => { if (labourRef.current) voice.start(language, true) })
+      return
+    }
+    labourRef.current = null
+    setLabourId(null)
+    try {
+      await saveConfirmation(expense.id, no ? 'No' : 'Yes')
+      speak(no ? t.labourNo : t.labourYes, language)
+      loadData()
+    } catch {
+      setMessage('labourFailed')
+    }
+  }
+
+  // adds demo entries so the app can be tried quickly
+  async function loadDemo() {
+    setDemoBusy(true)
+    try {
+      for (const row of DEMO_EXPENSES) {
+        await saveExpense({ ...row, originalText: 'Demo data' })
+      }
+      await saveSale('Tomato', 55000)
+      await saveSale('Onion', 18000)
+      await saveBudget(80000)
+      setMessage('demoDone')
+      loadData()
+    } catch {
+      setMessage('noServer')
+    } finally {
+      setDemoBusy(false)
+    }
+  }
+
   // step 1: used by both voice and typing
   async function handleSentence(sentence) {
     setText(sentence)
     setMessage('')
     setAnswer(null)
     setDraft(null) // close any old confirm card
+    setSaleDraft(null)
+    if (labourRef.current) { // the labourer is answering
+      setText('')
+      await answerLabourer(sentence)
+      return
+    }
     if (pendingRef.current !== null) { // we are waiting for yes or no about a delete
       if (isRepeat(sentence)) { // "sorry, what did you say?": say the question again
         setText('')
@@ -153,6 +291,12 @@ function App() {
       const result = await parseText(sentence)
       if (BUDGET.test(sentence)) {
         await handleBudget(result.amount) // budget sentence: not an expense
+      } else if ((SELL_VERB.test(sentence) || SALE_NOUN.test(sentence)) && result.amount > 0) {
+        handleSale(result) // a sale: money received
+      } else if (SELL_VERB.test(sentence) && result.amount === null) {
+        handleSale(result) // "I sold tomato": no amount, so explain what to say
+      } else if ((SUMMARY.test(sentence) || SALE_NOUN.test(sentence)) && result.amount === null) {
+        await handleSummary() // "season summary", "what is my profit"
       } else if (QUESTION.test(sentence) && result.amount === null) {
         await answerQuestion(result.crop)
         setText('')
@@ -218,6 +362,9 @@ function App() {
             {draft ? (
               <ConfirmCard t={t} draft={draft} language={language} saving={saving}
                 onSave={save} onCancel={() => setDraft(null)} />
+            ) : saleDraft ? (
+              <SaleCard t={t} draft={saleDraft} language={language} saving={saving}
+                onSave={saveSaleNow} onCancel={() => setSaleDraft(null)} />
             ) : (
               <MicButton t={t} voice={voice} language={language} onLanguage={setLanguage} />
             )}
@@ -239,10 +386,15 @@ function App() {
         {/* saved money */}
         <div className="dashboard">
           <BudgetCard t={t} budget={budget} />
+          <SummaryCard t={t} summary={summary} sales={sales} onDeleteSale={removeSale} />
           <CropTotals t={t} totals={totals} />
           <ExpenseList t={t} expenses={expenses} pendingId={pendingId}
+            labourId={labourId} onAskLabourer={askLabourer} onCancelLabourer={stopLabourer}
             onAskDelete={askDelete} onCancelDelete={() => setPending(null)}
             onDelete={confirmDelete} />
+          <button type="button" className="secondary" disabled={demoBusy} onClick={loadDemo}>
+            {t.demoButton}
+          </button>
         </div>
       </main>
     </>

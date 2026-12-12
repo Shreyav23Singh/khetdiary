@@ -25,5 +25,6 @@ public class Expense {
     @Column(length = 2000) 
     public String originalText;
     public Double advance;
+    public String confirmation; // labourer's spoken answer: "Yes", "No", or empty if not asked
 
 }

@@ -15,6 +15,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -56,6 +57,19 @@ public class ExpenseController {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Expense not found");
         }
         repository.deleteById(id); // remove the row from the database
+    }
+
+    // PUT /api/expenses/5/confirmation with {"status":"Yes"}: the labourer's spoken answer
+    @PutMapping ("/expenses/{id}/confirmation")
+    public Expense confirm(@PathVariable Long id, @RequestBody Map<String, String> body){
+        Expense expense = repository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Expense not found"));
+        String status = body.get("status");
+        if(!"Yes".equals(status) && !"No".equals(status)){ // only these two answers are allowed
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Status must be Yes or No");
+        }
+        expense.confirmation = status;
+        return repository.save(expense);
     }
 
     @GetMapping ("/expenses") // all expenses , newest first

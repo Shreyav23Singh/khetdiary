@@ -83,6 +83,49 @@ export const TEXT = {
     spokenDeleted: 'एंट्री डिलीट हो गई',
     spokenNoEntry: 'अभी कोई एंट्री नहीं है',
     deleteFailed: 'Hata nahi paaye. Phir koshish karein.',
+    // season summary
+    summaryTitle: 'Season ka saaraansh',
+    sumInvestment: 'Kul lagat (investment)',
+    sumSales: 'Bikri se mila',
+    sumProfit: 'Munafa',
+    sumLoss: 'Nuksaan',
+    sumNoSales: 'Abhi koi bikri nahi. Boliye: "Tamatar 50000 mein becha"',
+    sumBudgetLeft: 'Budget mein bacha',
+    sumDues: 'Abhi dena baaki',
+    sumWhere: 'Paisa kahan gaya',
+    sumSalesList: 'Haal ki bikri',
+    sumSpeakHint: 'Boliye: "Season ka saaraansh batao"',
+    summarySpeak: (s) => {
+      const gain = s.profit >= 0
+      const base = `कुल लागत ${s.investment} रुपये।`
+      const sale = s.sales > 0
+        ? ` बिक्री ${s.sales} रुपये। ${gain ? 'मुनाफा' : 'नुकसान'} ${Math.abs(s.profit)} रुपये, यानी ${Math.abs(s.profitPercent)} प्रतिशत।`
+        : ' अभी कोई बिक्री नहीं है।'
+      const left = s.budget > 0 ? ` बजट में ${s.budgetLeft} रुपये बचे।` : ''
+      return base + sale + left
+    },
+    // sales by voice
+    saleTitle: 'Yeh bikri jodein?',
+    saleCrop: 'Fasal',
+    saleAmount: 'Bikri se mila (₹)',
+    saleAsk: (crop, amount) => `${crop} की बिक्री ${amount} रुपये। सेव करूँ या कैंसिल?`,
+    saleNeed: 'फसल और रकम बोलिए, जैसे: टमाटर 50000 रुपये में बेचा',
+    saleSaved: 'बिक्री सेव हो गई',
+    saleFailed: 'Bikri save nahi hui. Phir koshish karein.',
+    saleHint: 'Boliye: "Tamatar 50000 mein becha"',
+    // labourer's spoken confirmation
+    labourButton: 'Mazdoor se awaaz se poochein',
+    labourListening: 'Mazdoor ka jawab sun rahe hain…',
+    labourAsk: (money) => `क्या आपको ${money} रुपये मिले हैं? हाँ या नहीं?`,
+    labourYes: 'धन्यवाद। आपका जवाब, हाँ, दर्ज हो गया।',
+    labourNo: 'ठीक है। आपका जवाब, नहीं, दर्ज हो गया।',
+    labourAgain: 'हाँ या नहीं बोलिए।',
+    labourYesBadge: '✓ Mazdoor ne awaaz se kaha: mila',
+    labourNoBadge: '✗ Mazdoor ne kaha: nahi mila',
+    labourFailed: 'Jawab save nahi hua. Phir koshish karein.',
+    // demo data
+    demoButton: 'Demo data daalein (app try karne ke liye)',
+    demoDone: 'Demo data jod diya gaya ✓',
   },
 
   'en-IN': {
@@ -159,5 +202,44 @@ export const TEXT = {
     spokenDeleted: 'Entry deleted',
     spokenNoEntry: 'There are no entries yet',
     deleteFailed: 'Could not delete. Please try again.',
+    summaryTitle: 'Season summary',
+    sumInvestment: 'Total investment',
+    sumSales: 'Sales received',
+    sumProfit: 'Profit',
+    sumLoss: 'Loss',
+    sumNoSales: 'No sales yet. Say: "Sold tomato for 50000 rupees"',
+    sumBudgetLeft: 'Left from budget',
+    sumDues: 'Still to pay',
+    sumWhere: 'Where the money went',
+    sumSalesList: 'Recent sales',
+    sumSpeakHint: 'Say: "Tell me the season summary"',
+    summarySpeak: (s) => {
+      const gain = s.profit >= 0
+      const base = `Total investment is ${s.investment} rupees.`
+      const sale = s.sales > 0
+        ? ` Sales are ${s.sales} rupees. ${gain ? 'Profit' : 'Loss'} is ${Math.abs(s.profit)} rupees, that is ${Math.abs(s.profitPercent)} percent.`
+        : ' There are no sales yet.'
+      const left = s.budget > 0 ? ` ${s.budgetLeft} rupees are left from the budget.` : ''
+      return base + sale + left
+    },
+    saleTitle: 'Add this sale?',
+    saleCrop: 'Crop',
+    saleAmount: 'Money received (₹)',
+    saleAsk: (crop, amount) => `Sale of ${crop}: ${amount} rupees. Save or cancel?`,
+    saleNeed: 'Please say the crop and amount, for example: sold tomato for 50000 rupees',
+    saleSaved: 'Sale saved',
+    saleFailed: 'Sale not saved. Please try again.',
+    saleHint: 'Say: "Sold tomato for 50000 rupees"',
+    labourButton: 'Ask the labourer by voice',
+    labourListening: 'Listening to the labourer…',
+    labourAsk: (money) => `Did you receive ${money} rupees? Yes or no?`,
+    labourYes: 'Thank you. Your answer, yes, is recorded.',
+    labourNo: 'Okay. Your answer, no, is recorded.',
+    labourAgain: 'Please say yes or no.',
+    labourYesBadge: '✓ Labourer said by voice: received',
+    labourNoBadge: '✗ Labourer said: not received',
+    labourFailed: 'Could not save the answer. Please try again.',
+    demoButton: 'Load demo data (to try the app)',
+    demoDone: 'Demo data added ✓',
   },
 }

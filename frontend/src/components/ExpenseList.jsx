@@ -1,7 +1,8 @@
 import { rupees } from '../services/api'
 
 // the five latest expenses, each with a delete button
-function ExpenseList({ t, expenses, pendingId, onAskDelete, onCancelDelete, onDelete }) {
+function ExpenseList({ t, expenses, pendingId, labourId, onAskLabourer, onCancelLabourer,
+  onAskDelete, onCancelDelete, onDelete }) {
   if (expenses.length === 0) return null // show nothing when empty
 
   return (
@@ -25,6 +26,22 @@ function ExpenseList({ t, expenses, pendingId, onAskDelete, onCancelDelete, onDe
             </div>
             <strong>{rupees(expense.amount)}</strong>
           </div>
+
+          {/* the labourer's spoken answer, saved with the entry */}
+          {expense.confirmation === 'Yes' && <p className="muted">{t.labourYesBadge}</p>}
+          {expense.confirmation === 'No' && <p className="ask">{t.labourNoBadge}</p>}
+          {expense.category === 'Labour' && (labourId === expense.id ? (
+            <div className="row">
+              <p className="muted">{t.labourListening}</p>
+              <button type="button" className="secondary" onClick={onCancelLabourer}>
+                {t.cancel}
+              </button>
+            </div>
+          ) : (
+            <button type="button" className="secondary" onClick={() => onAskLabourer(expense)}>
+              {t.labourButton}
+            </button>
+          ))}
 
           {/* first tap asks "sure?", second tap deletes */}
           {pendingId === expense.id ? (

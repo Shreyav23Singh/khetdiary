@@ -24,6 +24,24 @@ export async function deleteExpense(id) {
 }
 export const getBudget = () => request('/api/budget')
 export const saveBudget = (amount) => request('/api/budget', { amount })
+export const getSummary = () => request('/api/summary')
+export const getSales = () => request('/api/sales')
+export const saveSale = (crop, amount) => request('/api/sales', { crop, amount })
+// removes one saved sale
+export async function deleteSale(id) {
+  const response = await fetch(`/api/sales/${id}`, { method: 'DELETE' })
+  if (!response.ok) throw new Error('Delete failed')
+}
+// saves the labourer's spoken answer: status is 'Yes' or 'No'
+export async function saveConfirmation(id, status) {
+  const response = await fetch(`/api/expenses/${id}/confirmation`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ status }),
+  })
+  if (!response.ok) throw new Error('Could not save the answer')
+  return response.json()
+}
 
 // 1500 -> ₹1,500 (Indian style)
 export const rupees = (value) => '₹' + Number(value).toLocaleString('en-IN')
