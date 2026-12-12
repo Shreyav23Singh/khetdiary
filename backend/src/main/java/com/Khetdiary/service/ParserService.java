@@ -34,7 +34,8 @@ public class ParserService {
     private static final List<String> ADVANCE_FILLERS = List.of(
             "diya", "diye", "de", "diya.", "kiya", "mein", "me", "ke", "ka", "of", "was", "is",
             "as", "maine", "दिया", "दिए", "दे", "किया", "में", "के", "का", "मैंने",
-            "a", "an", "the", "i", "already", "paid", "gave", "given", "have");
+            "a", "an", "the", "i", "already", "paid", "gave", "given", "have",
+            "kuch", "कुछ");
 
     // example: "Okra" -> [okra, bhindi]
     private final Map<String, List<String>> crops = new LinkedHashMap<>();
