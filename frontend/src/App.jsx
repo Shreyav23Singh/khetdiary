@@ -1,16 +1,19 @@
 import { useEffect, useState } from 'react'
 import ConfirmCard from './components/ConfirmCard'
+import BudgetCard from './components/BudgetCard'
 import CropTotals from './components/CropTotals'
 import ExpenseList from './components/ExpenseList'
 import HowTo from './components/HowTo'
 import MicButton from './components/MicButton'
 import { speak, useSpeech } from './hooks/useSpeech'
-import { getExpenses, getTotals, parseText, rupees, saveExpense } from './services/api'
+import { getBudget, getExpenses, getTotals, parseText, rupees, saveBudget, saveExpense } from './services/api'
 import { TEXT } from './text'
 import './App.css'
 
 // a sentence with these words is a question, not a new expense
 const QUESTION = /kitna|kitni|kitne|how much|कितना|कितनी|कितने/i
+// a sentence with these words is about the season budget
+const BUDGET = /budget|बजट/i
 
 function App() {
   // state: when these values change, React redraws the screen
@@ -22,14 +25,16 @@ function App() {
   const [saving, setSaving] = useState(false)
   const [language, setLanguage] = useState('hi-IN')
   const [answer, setAnswer] = useState(null) // reply to a question
+  const [budget, setBudget] = useState(null) // budget, spent and left
   const t = TEXT[language] // all screen words in the chosen language
 
   // gets saved data from the backend
   function loadData() {
-    Promise.all([getTotals(), getExpenses()])
-      .then(([newTotals, newExpenses]) => {
+    Promise.all([getTotals(), getExpenses(), getBudget()])
+      .then(([newTotals, newExpenses, newBudget]) => {
         setTotals(newTotals)
         setExpenses(newExpenses)
+        setBudget(newBudget)
       })
       .catch(() => setMessage('noServer'))
   }
@@ -53,6 +58,18 @@ function App() {
     speak(reply, language)
   }
 
+  // "Is season ka budget 1.3 lakh": set the budget. No amount: just tell what is left
+  async function handleBudget(amount) {
+    // save the new budget, or only read the old one if no amount was said
+    const status = amount ? await saveBudget(amount) : await getBudget()
+    setBudget(status)
+    setText('')
+    const reply = language === 'hi-IN'
+      ? `बजट ${status.budget} रुपये। अब तक खर्चा ${status.spent} रुपये, बचा ${status.left} रुपये`
+      : `Budget is ${status.budget} rupees. Spent ${status.spent}, left ${status.left} rupees`
+    speak(reply, language)
+  }
+
   // step 1: used by both voice and typing
   async function handleSentence(sentence) {
     setText(sentence)
@@ -61,7 +78,9 @@ function App() {
     setDraft(null) // close any old confirm card
     try {
       const result = await parseText(sentence)
-      if (QUESTION.test(sentence) && result.amount === null) {
+      if (BUDGET.test(sentence)) {
+        await handleBudget(result.amount) // budget sentence: not an expense
+      } else if (QUESTION.test(sentence) && result.amount === null) {
         await answerQuestion(result.crop)
         setText('')
       } else {
@@ -142,6 +161,7 @@ function App() {
 
         {/* saved money */}
         <div className="dashboard">
+          <BudgetCard t={t} budget={budget} />
           <CropTotals t={t} totals={totals} />
           <ExpenseList t={t} expenses={expenses} />
         </div>

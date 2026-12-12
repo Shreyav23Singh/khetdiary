@@ -17,6 +17,8 @@ export const parseText = (text) => request('/api/parse', { text })
 export const saveExpense = (expense) => request('/api/expenses', expense)
 export const getExpenses = () => request('/api/expenses')
 export const getTotals = () => request('/api/totals')
+export const getBudget = () => request('/api/budget')
+export const saveBudget = (amount) => request('/api/budget', { amount })
 
 // 1500 -> ₹1,500 (Indian style)
 export const rupees = (value) => '₹' + Number(value).toLocaleString('en-IN')

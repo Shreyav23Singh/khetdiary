@@ -55,6 +55,12 @@ export const TEXT = {
     saved: 'Kharcha save ho gaya ✓',
     saveFailed: 'Save nahi hua. Phir koshish karein.',
     answerTitle: (crop) => `${crop ?? 'Sabhi faslein'} par kul kharcha`,
+    // season budget
+    budgetTitle: 'Season ka budget',
+    budgetSpent: 'Ab tak kharcha',
+    budgetLeft: 'Bacha hua',
+    budgetOver: 'Budget se zyada kharcha ho gaya hai',
+    budgetHint: 'Boliye: "Is season ka budget 1.3 lakh"',
   },
 
   'en-IN': {
@@ -106,5 +112,10 @@ export const TEXT = {
     saved: 'Expense saved ✓',
     saveFailed: 'Not saved. Please try again.',
     answerTitle: (crop) => `Total spent on ${crop ?? 'all crops'}`,
+    budgetTitle: 'Season budget',
+    budgetSpent: 'Spent so far',
+    budgetLeft: 'Left',
+    budgetOver: 'You have spent more than the budget',
+    budgetHint: 'Say: "Budget for this season is 1.3 lakh"',
   },
 }
