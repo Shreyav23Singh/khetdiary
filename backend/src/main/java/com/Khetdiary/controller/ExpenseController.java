@@ -11,7 +11,9 @@ import java.util.List;
 import java.util.Map;
 import org.springframework.data.domain.Sort;
 import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -41,9 +43,19 @@ public class ExpenseController {
         }
 
         expense.id = null; // always create a new row, do not update an existing row
-        expense.expenseDate = LocalDate.now(ZoneId.of("Asia/Kolkata"));     // current date in India
+        if(expense.expenseDate == null){ // a new entry gets today's date; a restored entry keeps its old date
+            expense.expenseDate = LocalDate.now(ZoneId.of("Asia/Kolkata")); // current date in India
+        }
         return repository.save(expense); // save to database and return the saved row
 
+    }
+
+    @DeleteMapping ("/expenses/{id}") // DELETE /api/expenses/5 removes expense number 5
+    public void delete(@PathVariable Long id){
+        if(!repository.existsById(id)){ // no such expense: answer "not found"
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Expense not found");
+        }
+        repository.deleteById(id); // remove the row from the database
     }
 
     @GetMapping ("/expenses") // all expenses , newest first

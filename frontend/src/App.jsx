@@ -1,19 +1,26 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import ConfirmCard from './components/ConfirmCard'
 import BudgetCard from './components/BudgetCard'
 import CropTotals from './components/CropTotals'
 import ExpenseList from './components/ExpenseList'
 import HowTo from './components/HowTo'
 import MicButton from './components/MicButton'
-import { speak, useSpeech } from './hooks/useSpeech'
-import { getBudget, getExpenses, getTotals, parseText, rupees, saveBudget, saveExpense } from './services/api'
+import { repeatLast, speak, useSpeech } from './hooks/useSpeech'
+import { deleteExpense, getBudget, getExpenses, getTotals, parseText, rupees, saveBudget, saveExpense } from './services/api'
 import { TEXT } from './text'
+import { NO_WORDS, YES_WORDS, hasWord, isRepeat } from './voiceWords'
+
+// "yes" for a delete also includes the word delete itself
+const DELETE_YES = [...YES_WORDS, 'delete', 'हटाओ', 'हटा', 'डिलीट']
 import './App.css'
 
 // a sentence with these words is a question, not a new expense
 const QUESTION = /kitna|kitni|kitne|how much|कितना|कितनी|कितने/i
 // a sentence with these words is about the season budget
 const BUDGET = /budget|बजट/i
+// "delete the last entry", "आखिरी एंट्री हटाओ": a delete word and a last word together
+const DELETE_WORD = /delete|remove|hata|mita|हटा|मिटा|डिलीट/i
+const LAST_WORD = /last|latest|aakhri|akhri|pichh?l|आखिरी|आखरी|अंतिम|पिछल/i
 
 function App() {
   // state: when these values change, React redraws the screen
@@ -26,6 +33,8 @@ function App() {
   const [language, setLanguage] = useState('hi-IN')
   const [answer, setAnswer] = useState(null) // reply to a question
   const [budget, setBudget] = useState(null) // budget, spent and left
+  const [pendingId, setPendingId] = useState(null) // entry waiting for "yes, delete"
+  const pendingRef = useRef(null) // same value, but always fresh inside voice callbacks
   const t = TEXT[language] // all screen words in the chosen language
 
   // gets saved data from the backend
@@ -58,6 +67,47 @@ function App() {
     speak(reply, language)
   }
 
+  // marks one entry as "waiting for yes or no"
+  function setPending(id) {
+    pendingRef.current = id
+    setPendingId(id)
+    if (id === null) voice.stop() // stop listening when the question is over
+  }
+
+  // asks "delete the last entry?" aloud, then listens for yes or no
+  function askDelete(expense) {
+    if (!expense) {
+      speak(t.spokenNoEntry, language)
+      return
+    }
+    setPending(expense.id)
+    // after the question, start listening for yes or no
+    speak(t.deleteAsk(expense.crop, expense.amount), language, () => voice.start(language, true))
+  }
+
+  // removes the entry from the database, then refreshes the screen
+  async function confirmDelete(expense) {
+    setPending(null)
+    try {
+      await deleteExpense(expense.id)
+      speak(t.spokenDeleted, language)
+      loadData() // totals, budget and list change after a delete
+    } catch {
+      setMessage('deleteFailed')
+    }
+  }
+
+  // the user's spoken answer to "delete it?"
+  async function answerDelete(sentence) {
+    const expense = expenses.find((item) => item.id === pendingRef.current)
+    if (hasWord(sentence, NO_WORDS)) { // "no" first, so "nahi, mat hatao" cancels
+      setPending(null)
+      speak(t.spokenCancelled, language)
+    } else if (expense) {
+      await confirmDelete(expense) // the caller already checked this was a "yes"
+    }
+  }
+
   // "Is season ka budget 1.3 lakh": set the budget. No amount: just tell what is left
   async function handleBudget(amount) {
     // save the new budget, or only read the old one if no amount was said
@@ -76,6 +126,29 @@ function App() {
     setMessage('')
     setAnswer(null)
     setDraft(null) // close any old confirm card
+    if (pendingRef.current !== null) { // we are waiting for yes or no about a delete
+      if (isRepeat(sentence)) { // "sorry, what did you say?": say the question again
+        setText('')
+        repeatLast(language, () => voice.start(language, true))
+        return
+      }
+      if (hasWord(sentence, NO_WORDS) || hasWord(sentence, DELETE_YES)) {
+        setText('')
+        await answerDelete(sentence) // it was an answer
+        return
+      }
+      setPending(null) // it was something else: forget the delete and carry on
+    }
+    if (isRepeat(sentence) && sentence.trim().split(/\s+/).length <= 6) { // a short "say that again"
+      setText('')
+      repeatLast(language)
+      return
+    }
+    if (DELETE_WORD.test(sentence) && LAST_WORD.test(sentence)) { // "delete the last entry"
+      setText('')
+      askDelete(expenses[0]) // the list is newest first
+      return
+    }
     try {
       const result = await parseText(sentence)
       if (BUDGET.test(sentence)) {
@@ -91,7 +164,10 @@ function App() {
     }
   }
 
-  const voice = useSpeech(handleSentence) // microphone
+  // the microphone always calls the NEWEST handleSentence, so it sees the latest data
+  const handleSentenceRef = useRef(handleSentence)
+  handleSentenceRef.current = handleSentence
+  const voice = useSpeech((sentence) => handleSentenceRef.current(sentence)) // microphone
 
   function submitTyped(event) {
     event.preventDefault()
@@ -164,7 +240,9 @@ function App() {
         <div className="dashboard">
           <BudgetCard t={t} budget={budget} />
           <CropTotals t={t} totals={totals} />
-          <ExpenseList t={t} expenses={expenses} />
+          <ExpenseList t={t} expenses={expenses} pendingId={pendingId}
+            onAskDelete={askDelete} onCancelDelete={() => setPending(null)}
+            onDelete={confirmDelete} />
         </div>
       </main>
     </>

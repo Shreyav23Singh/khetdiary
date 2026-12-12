@@ -43,16 +43,34 @@ export function useSpeech(onSentence) {
   return { supported: Boolean(Recognition), listening, heard, error, start, stop }
 }
 
+// the last words the app said, kept so it can say them again
+let lastSpoken = ''
+
+// says the last words again ("sorry, what did you say?")
+export function repeatLast(language, onEnd) {
+  if (lastSpoken) speak(lastSpoken, language, onEnd)
+  else if (onEnd) onEnd()
+}
+
 // reads a reply aloud using the browser's voice
 // onEnd (optional) runs when the voice has finished speaking
+let speakId = 0 // counts the speak calls, so a cancelled voice can not trigger the next step
+
 export function speak(text, language, onEnd) {
+  lastSpoken = text // remember it for repeatLast
   if (!window.speechSynthesis) {
     if (onEnd) onEnd()
     return
   }
+  const myId = ++speakId // this call is now the newest one
   window.speechSynthesis.cancel() // stop any earlier speech
-  const reply = new SpeechSynthesisUtterance(text)
-  reply.lang = language
-  if (onEnd) reply.onend = onEnd // e.g. start listening after the question
-  window.speechSynthesis.speak(reply)
+  // Chrome can drop a voice that starts right after cancel(), so wait a moment first
+  setTimeout(() => {
+    if (myId !== speakId) return // a newer speak call replaced this one
+    const reply = new SpeechSynthesisUtterance(text)
+    reply.lang = language
+    // run onEnd only if no newer speak call came after this one
+    reply.onend = () => { if (myId === speakId && onEnd) onEnd() }
+    window.speechSynthesis.speak(reply)
+  }, 120)
 }

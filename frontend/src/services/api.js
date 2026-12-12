@@ -17,6 +17,11 @@ export const parseText = (text) => request('/api/parse', { text })
 export const saveExpense = (expense) => request('/api/expenses', expense)
 export const getExpenses = () => request('/api/expenses')
 export const getTotals = () => request('/api/totals')
+// removes one saved expense
+export async function deleteExpense(id) {
+  const response = await fetch(`/api/expenses/${id}`, { method: 'DELETE' })
+  if (!response.ok) throw new Error('Delete failed')
+}
 export const getBudget = () => request('/api/budget')
 export const saveBudget = (amount) => request('/api/budget', { amount })
 
