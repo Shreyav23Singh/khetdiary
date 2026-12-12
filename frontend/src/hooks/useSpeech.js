@@ -10,11 +10,12 @@ export function useSpeech(onSentence) {
   const [error, setError] = useState('')
   const recognitionRef = useRef(null) // remembers the object between redraws
 
-  function start(language) {
+  // once = true: stop by itself after one answer (used for yes / no answers)
+  function start(language, once = false) {
     const recognition = new Recognition()
     recognition.lang = language // 'hi-IN' or 'en-IN'
     recognition.interimResults = true // show words while speaking
-    recognition.continuous = true // keep listening through pauses, until the user stops
+    recognition.continuous = !once // keep listening through pauses, unless we only want one answer
     let sentence = ''
 
     recognition.onresult = (event) => {
@@ -43,10 +44,15 @@ export function useSpeech(onSentence) {
 }
 
 // reads a reply aloud using the browser's voice
-export function speak(text, language) {
-  if (!window.speechSynthesis) return
+// onEnd (optional) runs when the voice has finished speaking
+export function speak(text, language, onEnd) {
+  if (!window.speechSynthesis) {
+    if (onEnd) onEnd()
+    return
+  }
   window.speechSynthesis.cancel() // stop any earlier speech
   const reply = new SpeechSynthesisUtterance(text)
   reply.lang = language
+  if (onEnd) reply.onend = onEnd // e.g. start listening after the question
   window.speechSynthesis.speak(reply)
 }

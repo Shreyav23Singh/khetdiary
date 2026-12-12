@@ -106,6 +106,7 @@ function App() {
       setDraft(null)
       setText('')
       setMessage('saved')
+      speak(t.spokenSaved, language) // say it aloud too
       loadData() // refresh totals
     } catch {
       setMessage('saveFailed')

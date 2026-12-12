@@ -61,6 +61,16 @@ export const TEXT = {
     budgetLeft: 'Bacha hua',
     budgetOver: 'Budget se zyada kharcha ho gaya hai',
     budgetHint: 'Boliye: "Is season ka budget 1.3 lakh"',
+    // answer by voice on the confirm card
+    voiceAnswer: 'Dabaiye aur jawab boliye',
+    voiceListening: 'Sun rahe hain… jawab boliye',
+    voiceHintAsk: 'Boliye: "Har ek" ya "Total"',
+    voiceHintSave: 'Boliye: "Haan, save karo" ya "Cancel"',
+    voiceRepeatAsk: 'Har ek ke hain ya total? Boliye.',
+    voiceRepeatSave: 'Haan ya cancel boliye.',
+    voiceNeedInfo: 'Pehle fasal aur raashi bhariye.',
+    spokenSaved: 'Kharcha save ho gaya',
+    spokenCancelled: 'Cancel kar diya',
   },
 
   'en-IN': {
@@ -117,5 +127,14 @@ export const TEXT = {
     budgetLeft: 'Left',
     budgetOver: 'You have spent more than the budget',
     budgetHint: 'Say: "Budget for this season is 1.3 lakh"',
+    voiceAnswer: 'Tap and say your answer',
+    voiceListening: 'Listening… say your answer',
+    voiceHintAsk: 'Say: "Each" or "Total"',
+    voiceHintSave: 'Say: "Yes, save" or "Cancel"',
+    voiceRepeatAsk: 'Is it for each one or the total? Please say.',
+    voiceRepeatSave: 'Please say yes or cancel.',
+    voiceNeedInfo: 'Please fill in the crop and amount first.',
+    spokenSaved: 'Expense saved',
+    spokenCancelled: 'Cancelled',
   },
 }
