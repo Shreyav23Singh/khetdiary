@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { repeatLast, speak, useSpeech } from '../hooks/useSpeech'
 import { parseText, rupees } from '../services/api'
+import { catIcon } from '../text'
 import { EACH_WORDS, NO_WORDS, TOTAL_WORDS, YES_WORDS, hasWord, isRepeat } from '../voiceWords'
 
 const CATEGORIES = ['Labour', 'Fertiliser', 'Seed', 'Irrigation', 'Spray', 'Tractor', 'Other']
@@ -221,7 +222,7 @@ function ConfirmCard({ t, draft, language, saving, onSave, onCancel }) {
         {t.category}
         <select value={form.category} onChange={(e) => change('category', e.target.value)}>
           {CATEGORIES.map((name) => (
-            <option key={name}>{name}</option>
+            <option key={name} value={name}>{catIcon(name)} {t.catName(name)}</option>
           ))}
         </select>
       </label>

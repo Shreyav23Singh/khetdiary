@@ -3,6 +3,10 @@ import ConfirmCard from './components/ConfirmCard'
 import BudgetCard from './components/BudgetCard'
 import CropTotals from './components/CropTotals'
 import ExpenseList from './components/ExpenseList'
+import ActionTiles from './components/ActionTiles'
+import PhotoBanner from './components/PhotoBanner'
+import SeasonHero from './components/SeasonHero'
+import NextStepCard from './components/NextStepCard'
 import SaleCard from './components/SaleCard'
 import SummaryCard from './components/SummaryCard'
 import HowTo from './components/HowTo'
@@ -33,6 +37,9 @@ const SUMMARY = /summary|saaraansh|saaransh|saransh|profit|loss|munafa|nafa|nuks
 // the labourer's answer: "mila" or "yes" means received
 const LABOUR_YES = [...YES_WORDS, ...RECEIVED_WORDS]
 
+// true: a complete sentence is saved at once, with fewer questions. VITE_AUTO_SAVE=off turns it off
+const AUTO_SAVE = import.meta.env.VITE_AUTO_SAVE !== 'off'
+
 // demo entries for trying the app (total 61000; sales 73000)
 const DEMO_EXPENSES = [
   { crop: 'Tomato', category: 'Labour', quantity: 20, rate: 600, amount: 12000, advance: 5000 },
@@ -53,6 +60,15 @@ function App() {
   const [message, setMessage] = useState('') // a key from TEXT, like 'saved'
   const [saving, setSaving] = useState(false)
   const [language, setLanguage] = useState('hi-IN')
+  const [page, setPage] = useState('home') // home or report
+  const [online, setOnline] = useState(navigator.onLine)
+  useEffect(() => {
+    const up = () => setOnline(true)
+    const down = () => setOnline(false)
+    window.addEventListener('online', up)
+    window.addEventListener('offline', down)
+    return () => { window.removeEventListener('online', up); window.removeEventListener('offline', down) }
+  }, [])
   const [answer, setAnswer] = useState(null) // reply to a question
   const [budget, setBudget] = useState(null) // budget, spent and left
   const [summary, setSummary] = useState(null) // season numbers
@@ -61,6 +77,7 @@ function App() {
   const [labourId, setLabourId] = useState(null) // entry where the labourer is being asked
   const labourRef = useRef(null) // same entry, always fresh inside voice callbacks
   const [demoBusy, setDemoBusy] = useState(false)
+  const [hint, setHint] = useState('') // example sentence shown after a tile is tapped
   const [pendingId, setPendingId] = useState(null) // entry waiting for "yes, delete"
   const pendingRef = useRef(null) // same value, but always fresh inside voice callbacks
   const t = TEXT[language] // all screen words in the chosen language
@@ -153,6 +170,10 @@ function App() {
   // "Tomato 50000 mein becha": show a sale card, or explain what to say
   function handleSale(result) {
     if (result.crop && result.amount > 0) {
+      if (AUTO_SAVE) {
+        saveSaleNow(result.crop, result.amount, true) // clear sentence: save it, then say it
+        return
+      }
       setSaleDraft({ crop: result.crop, amount: result.amount })
     } else {
       setMessage('saleNeed')
@@ -169,14 +190,15 @@ function App() {
   }
 
   // saves the sale after the user confirms
-  async function saveSaleNow(crop, amount) {
+  async function saveSaleNow(crop, amount, spokenFull = false) {
     setSaving(true)
     try {
       await saveSale(crop, amount)
       setSaleDraft(null)
       setText('')
       setMessage('')
-      speak(t.saleSaved, language)
+      setMessage('saleSaved')
+      speak(spokenFull ? t.saleSavedFull(crop, amount) : t.saleSaved, language)
       loadData()
     } catch {
       setMessage('saleFailed')
@@ -237,12 +259,16 @@ function App() {
   async function loadDemo() {
     setDemoBusy(true)
     try {
+      const [oldExpenses, oldSales] = await Promise.all([getExpenses(), getSales()])
+      for (const old of oldExpenses) await deleteExpense(old.id) // start clean
+      for (const old of oldSales) await deleteSale(old.id)
       for (const row of DEMO_EXPENSES) {
         await saveExpense({ ...row, originalText: 'Demo data' })
       }
       await saveSale('Tomato', 55000)
       await saveSale('Onion', 18000)
       await saveBudget(80000)
+      setText('')
       setMessage('demoDone')
       loadData()
     } catch {
@@ -254,6 +280,7 @@ function App() {
 
   // step 1: used by both voice and typing
   async function handleSentence(sentence) {
+    setHint('')
     setText(sentence)
     setMessage('')
     setAnswer(null)
@@ -300,8 +327,10 @@ function App() {
       } else if (QUESTION.test(sentence) && result.amount === null) {
         await answerQuestion(result.crop)
         setText('')
+      } else if (AUTO_SAVE && isComplete(result)) {
+        await autoSaveExpense(result) // clear sentence: no extra question
       } else {
-        setDraft(result)
+        setDraft(result) // something is missing or unclear: ask
       }
     } catch {
       setMessage('notUnderstood')
@@ -319,6 +348,52 @@ function App() {
   }
 
   // step 2: save after the user confirms
+  // a sentence is complete when it has a crop and an amount, and "each or total" is clear
+  function isComplete(result) {
+    const unclear = result.quantity > 1 && result.amount !== null && result.rate === null
+    return Boolean(result.crop) && result.amount > 0 && !unclear
+  }
+
+  // saves a complete sentence at once, then says the total and the balance aloud
+  async function autoSaveExpense(result) {
+    setSaving(true)
+    try {
+      await saveExpense({
+        crop: result.crop,
+        category: result.category ?? 'Other',
+        quantity: result.quantity,
+        rate: result.rate,
+        amount: result.amount,
+        advance: result.advance,
+        originalText: result.originalText,
+      })
+      const left = result.advance > 0 && result.amount - result.advance >= 0
+        ? result.amount - result.advance
+        : null // balance only when an advance was paid
+      setText('')
+      setMessage('saved')
+      speak(t.spokenSavedFull(result.amount, left), language)
+      loadData()
+    } catch {
+      setMessage('saveFailed')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  // a tile was tapped: show an example and start listening
+  function pickTile(tile) {
+    if (tile.action === 'speak') {
+      setHint(tile.example)
+      window.speechSynthesis?.cancel()
+      voice.start(language)
+      return
+    }
+    setHint('')
+    if (tile.action === 'season') { setPage('report'); window.scrollTo(0, 0); return }
+    document.getElementById('sec-' + tile.action)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
   async function save(expense) {
     setSaving(true) // stops double saving
     try {
@@ -339,15 +414,36 @@ function App() {
     <>
       <header>
         <div className="wrap head">
-          <h1>KhetDiary</h1>
-          <span className="badge">{t.badge}</span>
+          <h1 className="logo">
+            <svg className="logo-mark" viewBox="0 0 32 32" aria-hidden="true"><path d="M5 27C4 14 12 5 28 4c1 15-6 23-20 24z" fill="#6fd15f" /><path d="M6 27C12 18 17 13 24 8" stroke="#fff" strokeWidth="2" strokeLinecap="round" fill="none" /></svg>
+            {language === 'hi-IN' ? <>खेत<span>डायरी</span></> : <>Khet<span>Diary</span></>}
+          </h1>
+          <span className={online ? 'badge' : 'badge badge-off'}>{online ? t.online : t.offline}</span>
         </div>
       </header>
 
       <main className="wrap">
         {message && <p className="message" role="status">{t[message]}</p>}
 
-        {/* top panel. phone: mic first. laptop: text left, mic right */}
+        {page === 'report' ? (
+        <div className="dashboard report">
+          <button type="button" className="secondary back" onClick={() => setPage('home')}>{t.backHome}</button>
+          <h2 className="report-title">{t.reportTitle}</h2>
+          <PhotoBanner src="/farmer3.jpg" caption={t.seasonBanner} />
+          <SeasonHero t={t} summary={summary} />
+          <BudgetCard t={t} budget={budget} />
+          <SummaryCard t={t} summary={summary} sales={sales} onDeleteSale={removeSale} />
+          <CropTotals t={t} totals={totals} />
+        </div>
+        ) : (
+          <>
+        <SeasonHero t={t} summary={summary} />
+        <section className="card quick">
+          <ActionTiles t={t} onPick={pickTile} />
+          {hint && <p className="hint">{t.tileHint} "{hint}"</p>}
+        </section>
+
+        {/* mic panel. phone: mic first. laptop: text left, mic right */}
         <div className="hero">
           {/* speak, check, answer */}
           <div className="action">
@@ -372,7 +468,9 @@ function App() {
 
           {/* headline, typing box, examples */}
           <div className="intro">
-            <h2>{t.headline}</h2>
+            <img className="photo" src="/farmer1.jpg" alt="" />
+            <span className="pill-tag"><b>{t.heroTag.split(' · ')[0]}</b> {t.heroTag.split(' · ')[1]}</span>
+            <h2>{t.headline.split(/(?<=[,.]) /)[0]} <em>{t.headline.split(/(?<=[,.]) /).slice(1).join(' ')}</em></h2>
             <p>{t.intro}</p>
             <form className="type-row" onSubmit={submitTyped}>
               <input aria-label={t.typeLabel} value={text}
@@ -383,11 +481,11 @@ function App() {
           </div>
         </div>
 
-        {/* saved money */}
         <div className="dashboard">
-          <BudgetCard t={t} budget={budget} />
-          <SummaryCard t={t} summary={summary} sales={sales} onDeleteSale={removeSale} />
-          <CropTotals t={t} totals={totals} />
+          <NextStepCard t={t} summary={summary} />
+          <PhotoBanner src="/farmer4.jpg" caption={t.labourBanner} />
+          <div id="sec-expenses"></div>
+          <div id="sec-labour"></div>
           <ExpenseList t={t} expenses={expenses} pendingId={pendingId}
             labourId={labourId} onAskLabourer={askLabourer} onCancelLabourer={stopLabourer}
             onAskDelete={askDelete} onCancelDelete={() => setPending(null)}
@@ -396,6 +494,8 @@ function App() {
             {t.demoButton}
           </button>
         </div>
+          </>
+        )}
       </main>
     </>
   )

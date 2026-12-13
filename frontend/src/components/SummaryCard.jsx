@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { rupees } from '../services/api'
+import { catIcon, cropIcon } from '../text'
 
 // the season in numbers: investment, sales, profit or loss, dues, where the money went
 function SummaryCard({ t, summary, sales, onDeleteSale }) {
@@ -14,17 +15,17 @@ function SummaryCard({ t, summary, sales, onDeleteSale }) {
       <h2>{t.summaryTitle}</h2>
 
       <div className="line">
-        <span>{t.sumInvestment}</span>
+        <span>💸 {t.sumInvestment}</span>
         <strong>{rupees(summary.investment)}</strong>
       </div>
       <div className="line">
-        <span>{t.sumSales}</span>
+        <span>💰 {t.sumSales}</span>
         <strong>{rupees(summary.sales)}</strong>
       </div>
 
       {summary.sales > 0 ? (
         <div className="balance">
-          <span>{gain ? t.sumProfit : t.sumLoss}</span>
+          <span>{gain ? '📈' : '📉'} {gain ? t.sumProfit : t.sumLoss}</span>
           <strong>
             {rupees(Math.abs(summary.profit))} ({gain ? '+' : '-'}{Math.abs(summary.profitPercent)}%)
           </strong>
@@ -35,13 +36,13 @@ function SummaryCard({ t, summary, sales, onDeleteSale }) {
 
       {summary.budget > 0 && (
         <div className="line">
-          <span>{t.sumBudgetLeft}</span>
-          <strong>{rupees(summary.budgetLeft)}</strong>
+          <span>👛 {summary.budgetLeft < 0 ? t.budgetOverBy : t.sumBudgetLeft}</span>
+          <strong className={summary.budgetLeft < 0 ? 'ask' : ''}>{rupees(Math.abs(summary.budgetLeft))}</strong>
         </div>
       )}
       {summary.dues > 0 && (
         <div className="line">
-          <span>{t.sumDues}</span>
+          <span>🤝 {t.sumDues}</span>
           <strong>{rupees(summary.dues)}</strong>
         </div>
       )}
@@ -50,7 +51,7 @@ function SummaryCard({ t, summary, sales, onDeleteSale }) {
       {summary.byCategory.map((item) => (
         <div key={item.category}>
           <div className="line">
-            <span>{item.category}</span>
+            <span>{catIcon(item.category)} {t.catName(item.category)}</span>
             <strong>{rupees(item.total)}</strong>
           </div>
           <div className="bar">
@@ -64,7 +65,7 @@ function SummaryCard({ t, summary, sales, onDeleteSale }) {
         <div key={sale.id}>
           <div className="line">
             <div>
-              <strong>{sale.crop}</strong>
+              <strong>{cropIcon(sale.crop)} {t.cropName(sale.crop)}</strong>
               <div className="muted">{sale.saleDate}</div>
             </div>
             <strong>{rupees(sale.amount)}</strong>

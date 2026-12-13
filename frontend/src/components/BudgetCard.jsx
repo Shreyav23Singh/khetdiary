@@ -17,16 +17,17 @@ function BudgetCard({ t, budget }) {
 
   return (
     <section className="card">
-      <h2>{t.budgetTitle}</h2>
+      <h2>👛 {t.budgetTitle}</h2>
       <div className="line">
         <strong>{rupees(budget.budget)}</strong>
-        <strong>{t.budgetLeft}: {rupees(budget.left)}</strong>
+        <strong className={over ? 'ask' : ''}>
+          {over ? `${t.budgetOverBy}: ${rupees(-budget.left)}` : `${t.budgetLeft}: ${rupees(budget.left)}`}
+        </strong>
       </div>
       <div className="bar">
         <div style={{ width: `${used}%` }} />
       </div>
       <p className="muted">{t.budgetSpent}: {rupees(budget.spent)}</p>
-      {over && <p className="muted">{t.budgetOver}</p>}
     </section>
   )
 }

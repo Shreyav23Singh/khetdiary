@@ -1,4 +1,5 @@
 import { rupees } from '../services/api'
+import { cropIcon } from '../text'
 
 // summary numbers, then the total cost of every crop
 function CropTotals({ t, totals }) {
@@ -22,7 +23,7 @@ function CropTotals({ t, totals }) {
         </div>
         <div className="stat">
           <span>{t.topCrop}</span>
-          <strong>{top ? top.crop : '—'}</strong>
+          <strong>{top ? `${cropIcon(top.crop)} ${t.cropName(top.crop)}` : '—'}</strong>
         </div>
       </section>
 
@@ -32,7 +33,7 @@ function CropTotals({ t, totals }) {
         {totals.map((item) => (
           <div key={item.crop}>
             <div className="line">
-              <strong>{item.crop}</strong>
+              <strong>{cropIcon(item.crop)} {t.cropName(item.crop)}</strong>
               <strong>{rupees(item.total)}</strong>
             </div>
             {/* bar width = this crop compared with the biggest */}

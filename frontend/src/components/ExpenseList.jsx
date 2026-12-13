@@ -1,4 +1,5 @@
 import { rupees } from '../services/api'
+import { catIcon, cropIcon } from '../text'
 
 // the five latest expenses, each with a delete button
 function ExpenseList({ t, expenses, pendingId, labourId, onAskLabourer, onCancelLabourer,
@@ -12,9 +13,9 @@ function ExpenseList({ t, expenses, pendingId, labourId, onAskLabourer, onCancel
         <div key={expense.id}>
           <div className="line">
             <div>
-              <strong>{expense.crop}</strong>
+              <strong>{cropIcon(expense.crop)} {t.cropName(expense.crop)}</strong>
               <div className="muted">
-                {expense.category} · {expense.expenseDate}
+                {catIcon(expense.category)} {t.catName(expense.category)} · {expense.expenseDate}
               </div>
               {/* shown only when an advance was paid */}
               {expense.advance > 0 && (
